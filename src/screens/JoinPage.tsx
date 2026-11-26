@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import StarField from '@/components/StarField';
 import { useNavigate } from "@/lib/router";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,11 @@ const JoinPage = () => {
   const [sessionCode, setSessionCode] = useState("");
   const [playerName, setPlayerName] = useState("");
   const [isJoining, setIsJoining] = useState(false);
+
+  useEffect(() => {
+    const inviteCode = new URLSearchParams(window.location.search).get("code");
+    if (inviteCode) setSessionCode(inviteCode.trim().toUpperCase());
+  }, []);
 
   const handleJoinSession = async () => {
     if (!sessionCode.trim() || !playerName.trim()) {
@@ -92,6 +97,7 @@ const JoinPage = () => {
                 placeholder={t('host.enterName')}
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
+                maxLength={40}
                 className="bg-white/10 border-white/20 text-white placeholder:text-white/50"
               />
             </div>
