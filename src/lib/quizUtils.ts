@@ -94,8 +94,7 @@ export const getQuestionsForQuiz = (
   grade: number,
   subject: string,
   chapterId: string,
-  difficulty: string,
-  seed?: string,
+  difficulty: string
 ): NormalizedQuestion[] => {
   const gradeKey = grade.toString();
   const subjectData = questionSets[gradeKey]?.[subject];
@@ -112,30 +111,6 @@ export const getQuestionsForQuiz = (
     normalized = normalized.filter(q => q.difficulty === difficulty.toLowerCase());
   }
 
-  // Use the session code as a stable seed so every participant sees the same
-  // question order for a shared room. Keep random ordering for solo quizzes.
-  if (seed) {
-    const hash = (value: string) => {
-      let result = 2166136261;
-      for (let index = 0; index < value.length; index += 1) {
-        result ^= value.charCodeAt(index);
-        result = Math.imul(result, 16777619);
-      }
-      return result >>> 0;
-    };
-
-    return normalized
-      .map((question, index) => ({
-        question,
-        index,
-        order: hash(`${seed}:${question.question}`),
-      }))
-      .sort((left, right) => left.order - right.order || left.index - right.index)
-      .map(({ question }) => question);
-  }
-
+  // Shuffle and return
   return normalized.sort(() => Math.random() - 0.5);
 };
-
-export const getAvailableQuizSubjects = (grade: number): string[] =>
-  Object.keys(questionSets[grade.toString()] ?? {}).sort();

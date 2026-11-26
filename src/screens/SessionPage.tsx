@@ -5,7 +5,7 @@ import StarField from '@/components/StarField';
 import { useParams, useNavigate } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Copy, Play, Share2, Trophy, Users } from "lucide-react";
+import { ArrowLeft, Copy, Play, Trophy, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { 
   getSession, 
@@ -59,29 +59,16 @@ const SessionPage = () => {
   const [participantId, setParticipantId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [hasAnswered, setHasAnswered] = useState(false);
-  const [sessionError, setSessionError] = useState<string | null>(null);
 
-  const refreshData = useCallback(async () => {
+  const refreshData = useCallback(() => {
     if (!sessionCode) return;
-
-    try {
-      const currentSession = await getSession(sessionCode);
-      if (!currentSession) {
-        setSessionError("This exam room is unavailable or has expired.");
-        setSession(null);
-        return;
-      }
-      const currentParticipants = await getSessionParticipants(sessionCode);
+    
+    const currentSession = getSession(sessionCode);
+    if (currentSession) {
       setSession(currentSession);
-      setParticipants(currentParticipants);
-      setSessionError(null);
-      if (participantId) {
-        setIsHost(currentParticipants.some((participant) => participant.id === participantId && participant.is_host));
-      }
-    } catch (error) {
-      setSessionError(error instanceof Error ? error.message : "Could not load this exam room.");
+      setParticipants(getSessionParticipants(currentSession.id));
     }
-  }, [sessionCode, participantId]);
+  }, [sessionCode]);
 
   useEffect(() => {
     const storedParticipantId = sessionStorage.getItem('participantId');
@@ -89,8 +76,8 @@ const SessionPage = () => {
     setParticipantId(storedParticipantId);
     setIsHost(storedIsHost);
 
-    void refreshData();
-    const interval = setInterval(() => { void refreshData(); }, 2000);
+    refreshData();
+    const interval = setInterval(refreshData, 1000);
     return () => clearInterval(interval);
   }, [sessionCode, refreshData]);
 
@@ -110,78 +97,46 @@ const SessionPage = () => {
       parseInt(session.grade),
       session.subject,
       session.chapter_id,
-      session.difficulty,
-      session.session_code,
+      session.difficulty
     );
     setQuestions(quizQuestions.slice(0, 10));
   };
 
   const handleStartSession = async () => {
     if (!session) return;
-    if (!participantId) return;
-    await startSession(session.session_code, participantId);
-    await refreshData();
+    await startSession(session.id);
+    refreshData();
   };
 
   const handleNextQuestion = async () => {
     if (!session) return;
-    if (!participantId) return;
-    await nextQuestion(session.session_code, participantId, session.current_question_index);
-    await refreshData();
+    await nextQuestion(session.id, session.current_question_index);
+    refreshData();
   };
 
   const handleEndSession = async () => {
     if (!session) return;
-    if (!participantId) return;
-    await endSession(session.session_code, participantId);
-    await refreshData();
+    await endSession(session.id);
+    refreshData();
   };
 
   const handleAnswerSubmit = async (selectedAnswer: string, isCorrect: boolean) => {
     if (!session || !participantId || hasAnswered) return;
     setHasAnswered(true);
-    const currentQuestion = questions[session.current_question_index];
-    if (!currentQuestion) return;
-    try {
-      await submitAnswer(session.session_code, participantId, session.current_question_index, currentQuestion.question, selectedAnswer, isCorrect);
-      await refreshData();
-    } catch (error) {
-      setHasAnswered(false);
-      toast({
-        title: "Answer was not submitted",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "destructive",
-      });
-    }
+    await submitAnswer(session.id, participantId, session.current_question_index, selectedAnswer, isCorrect);
+    refreshData();
   };
 
-  const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(sessionCode || '');
-      toast({ title: t('common.codeCopied') });
-    } catch {
-      toast({ title: "Could not copy the code", description: "Select the code and copy it manually.", variant: "destructive" });
-    }
-  };
-
-  const copyInviteLink = async () => {
-    try {
-      const inviteUrl = new URL(`/join?code=${encodeURIComponent(sessionCode || '')}`, window.location.origin).toString();
-      await navigator.clipboard.writeText(inviteUrl);
-      toast({ title: "Invite link copied", description: "Send this link to your participants." });
-    } catch {
-      toast({ title: "Could not copy the invite link", description: "Share the room code instead.", variant: "destructive" });
-    }
+  const copyCode = () => {
+    navigator.clipboard.writeText(sessionCode || '');
+    toast({ title: t('common.codeCopied') });
   };
 
   if (!session) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-purple-950 via-violet-900 to-purple-950 flex items-center justify-center overflow-hidden relative">
         <StarField starCount={30} shootingCount={2} />
-        <div className="max-w-md px-6 text-center text-white text-xl">
-          {sessionError ?? t('common.loading')}
-          {sessionError && <Button className="mt-4 block w-full" onClick={() => navigate('/grades')}>{t('common.back')}</Button>}
-        </div>
+        <div className="text-white text-xl">{t('common.loading')}</div>
       </div>
     );
   }
@@ -291,10 +246,6 @@ const SessionPage = () => {
               <Copy className="h-5 w-5 text-white/70" />
             </div>
             <p className="text-center text-white/60 text-sm mt-2">{t('common.clickToCopy')}</p>
-            <Button onClick={copyInviteLink} variant="outline" className="mt-3 w-full border-white/25 bg-white/10 text-white hover:bg-white/20">
-              <Share2 className="mr-2 h-4 w-4" />
-              Copy invite link
-            </Button>
           </CardContent>
         </Card>
 
